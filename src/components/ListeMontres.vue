@@ -1,0 +1,171 @@
+<script setup>
+import { ref, computed, watch } from 'vue'
+import { montres } from '../montres.js'
+import CarteMontre from './CarteMontre.vue'
+
+const emit = defineEmits(['ouvrir'])
+
+const categories = ['Tous', 'Homme', 'Femme', 'Luxe']
+const tranches = [
+  { id: 'tous', label: 'Tous les prix', min: 0, max: Infinity },
+  { id: 'bas', label: 'Moins de 100 000', min: 0, max: 99999 },
+  { id: 'moyen', label: '100 000 – 300 000', min: 100000, max: 300000 },
+  { id: 'haut', label: 'Plus de 300 000', min: 300001, max: Infinity },
+]
+
+const recherche = ref('')
+const categorieChoisie = ref('Tous')
+const tranchePrix = ref('tous')
+const tri = ref('defaut')
+const page = ref(1)
+const parPage = 8
+
+const normaliser = (texte) =>
+  (texte || '')
+    .toString()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+
+const resultats = computed(() => {
+  const q = normaliser(recherche.value.trim())
+  const tranche = tranches.find((t) => t.id === tranchePrix.value)
+
+  const liste = montres.filter((m) => {
+    const texte = normaliser(
+      `${m.nom} ${m.marque} ${m.categorie} ${m.description} ${m.materiau} ${m.bracelet}`
+    )
+    const okRecherche = q === '' || texte.includes(q)
+    const okCategorie = categorieChoisie.value === 'Tous' || m.categorie === categorieChoisie.value
+    const okPrix = m.prix >= tranche.min && m.prix <= tranche.max
+    return okRecherche && okCategorie && okPrix
+  })
+
+  if (tri.value === 'prix-asc') {
+    liste.sort((a, b) => a.prix - b.prix)
+  } else if (tri.value === 'prix-desc') {
+    liste.sort((a, b) => b.prix - a.prix)
+  } else if (tri.value === 'nouveau') {
+    liste.sort((a, b) => Number(b.nouveau) - Number(a.nouveau) || b.id - a.id)
+  }
+
+  return liste
+})
+
+const totalPages = computed(() => Math.max(1, Math.ceil(resultats.value.length / parPage)))
+
+const montresAffichees = computed(() => {
+  const debut = (page.value - 1) * parPage
+  return resultats.value.slice(debut, debut + parPage)
+})
+
+watch([recherche, categorieChoisie, tranchePrix, tri], () => {
+  page.value = 1
+})
+
+function changerPage(nouvelle) {
+  if (nouvelle < 1 || nouvelle > totalPages.value) return
+  page.value = nouvelle
+  document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' })
+}
+
+function reinitialiser() {
+  recherche.value = ''
+  categorieChoisie.value = 'Tous'
+  tranchePrix.value = 'tous'
+  tri.value = 'defaut'
+}
+</script>
+
+<template>
+  <section class="section" id="collection">
+    <p class="petit-titre centre">Nos pièces</p>
+    <h2 class="titre-section">La collection</h2>
+    <div class="ornement"><span></span></div>
+    <p class="sous-titre-section">
+      {{ montres.length }} montres sélectionnées avec soin — trouvez la vôtre.
+    </p>
+
+    <div class="barre-outils">
+      <div class="recherche">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+        <input
+          v-model="recherche"
+          type="search"
+          placeholder="Rechercher une montre, une marque…"
+          aria-label="Rechercher une montre"
+        />
+        <button v-if="recherche" class="effacer" @click="recherche = ''" aria-label="Effacer">✕</button>
+      </div>
+
+      <div class="outils-selects">
+        <label class="select-inline">
+          <span>Prix</span>
+          <select v-model="tranchePrix">
+            <option v-for="t in tranches" :key="t.id" :value="t.id">{{ t.label }}</option>
+          </select>
+        </label>
+        <label class="select-inline">
+          <span>Trier par</span>
+          <select v-model="tri">
+            <option value="defaut">Pertinence</option>
+            <option value="prix-asc">Prix croissant</option>
+            <option value="prix-desc">Prix décroissant</option>
+            <option value="nouveau">Nouveautés</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="filtres">
+      <button
+        v-for="cat in categories"
+        :key="cat"
+        class="filtre"
+        :class="{ actif: categorieChoisie === cat }"
+        @click="categorieChoisie = cat"
+      >
+        {{ cat }}
+      </button>
+    </div>
+
+    <div class="resultats-barre">
+      <span>{{ resultats.length }} pièce{{ resultats.length > 1 ? 's' : '' }}</span>
+      <button v-if="recherche || categorieChoisie !== 'Tous' || tranchePrix !== 'tous' || tri !== 'defaut'" class="lien-reinit" @click="reinitialiser">
+        Réinitialiser les filtres
+      </button>
+    </div>
+
+    <div v-if="montresAffichees.length" class="grille">
+      <CarteMontre
+        v-for="montre in montresAffichees"
+        :key="montre.id"
+        :montre="montre"
+        @ouvrir="emit('ouvrir', montre)"
+      />
+    </div>
+
+    <div v-else class="aucun-resultat">
+      <p class="aucun-emoji">⌚</p>
+      <p>Aucune montre ne correspond à votre recherche.</p>
+      <button class="btn btn-noir" @click="reinitialiser">Voir toute la collection</button>
+    </div>
+
+    <nav v-if="totalPages > 1" class="pagination" aria-label="Pagination">
+      <button class="page-btn" :disabled="page === 1" @click="changerPage(page - 1)" aria-label="Page précédente">‹</button>
+      <button
+        v-for="n in totalPages"
+        :key="n"
+        class="page-btn"
+        :class="{ actif: n === page }"
+        @click="changerPage(n)"
+      >
+        {{ n }}
+      </button>
+      <button class="page-btn" :disabled="page === totalPages" @click="changerPage(page + 1)" aria-label="Page suivante">›</button>
+    </nav>
+  </section>
+</template>
