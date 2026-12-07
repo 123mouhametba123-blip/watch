@@ -7,8 +7,19 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
-    <script type="module" crossorigin src="/assets/index-BjKjSqfN.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-BssHW301.css">
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('theme-montres')
+          if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'sombre' : 'clair'
+          document.documentElement.setAttribute('data-theme', t === 'sombre' ? 'dark' : 'light')
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'light')
+        }
+      })()
+    </script>
+    <script type="module" crossorigin src="/assets/index-C2XLdVyI.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DR7HEn8V.css">
   </head>
   <body>
     <div id="app"></div>

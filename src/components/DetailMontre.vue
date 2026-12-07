@@ -1,6 +1,8 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { ajouterAuPanier, formaterPrix } from '../panier.js'
+import { ajouterAuPanier, aPromo, formaterPrix, pourcentagePromo, prixEffectif } from '../panier.js'
+import { estConnecte, ouvrirAuth } from '../auth.js'
+import IconeMontre from './IconeMontre.vue'
 
 const props = defineProps({
   montre: Object,
@@ -52,6 +54,15 @@ function fermer() {
 
 function ajouter() {
   if (!enStock.value) return
+
+  if (!estConnecte.value) {
+    ouvrirAuth('inscription', () => {
+      ajouterAuPanier(props.montre, quantite.value)
+      emit('fermer')
+    })
+    return
+  }
+
   ajouterAuPanier(props.montre, quantite.value)
   emit('fermer')
 }
@@ -64,7 +75,11 @@ function ajouter() {
     @click.self="fermer"
   >
     <div class="modal modal-detail">
-      <button class="fermer detail-fermer" @click="fermer" aria-label="Fermer">✕</button>
+      <button class="fermer detail-fermer" @click="fermer" aria-label="Fermer">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </button>
 
       <div class="detail-galerie">
         <div class="detail-image-principale">
@@ -74,7 +89,7 @@ function ajouter() {
             :alt="montre.nom"
             @error="marquerCasse(imageCourante)"
           />
-          <div v-else class="image-secours">⌚</div>
+          <div v-else class="image-secours"><IconeMontre /></div>
           <span v-if="montre.nouveau" class="badge-nouveau">Nouveauté</span>
         </div>
 
@@ -93,7 +108,7 @@ function ajouter() {
               :alt="montre.nom + ' photo ' + (i + 1)"
               @error="marquerCasse(img)"
             />
-            <span v-else class="image-secours mini">⌚</span>
+            <span v-else class="image-secours mini"><IconeMontre /></span>
           </button>
         </div>
       </div>
@@ -101,7 +116,12 @@ function ajouter() {
       <div class="detail-infos">
         <p class="detail-marque">{{ montre.marque }} · {{ montre.categorie }}</p>
         <h2>{{ montre.nom }}</h2>
-        <p class="detail-prix">{{ formaterPrix(montre.prix) }}</p>
+        <div v-if="aPromo(montre)" class="detail-prix detail-prix-promo">
+          <del>{{ formaterPrix(montre.prix_original ?? montre.prix) }}</del>
+          <span>{{ formaterPrix(prixEffectif(montre)) }}</span>
+          <span class="promo-badge detail-promo-badge">-{{ pourcentagePromo(montre) }} %</span>
+        </div>
+        <p v-else class="detail-prix">{{ formaterPrix(montre.prix) }}</p>
 
         <p class="detail-desc">{{ montre.description }}</p>
 
@@ -138,9 +158,24 @@ function ajouter() {
         </p>
 
         <div class="detail-reassurance">
-          <div>🚚 Livraison 24–48 h</div>
-          <div>🛡️ Garantie {{ montre.garantie }}</div>
-          <div>🎁 Emballage cadeau offert</div>
+          <div>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 7h11v9H3z" /><path d="M14 10h4l3 3v3h-7z" /><circle cx="7" cy="18" r="1.6" /><circle cx="17" cy="18" r="1.6" />
+            </svg>
+            <span>Livraison 24–48 h</span>
+          </div>
+          <div>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3 4 6v6c0 5 3.5 7.5 8 9 4.5-1.5 8-4 8-9V6z" /><path d="m8.5 12 2.5 2.5 4.5-4.5" />
+            </svg>
+            <span>Garantie {{ montre.garantie }}</span>
+          </div>
+          <div>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="8" width="18" height="12" rx="1.5" /><path d="M12 8v12" /><path d="M12 8c-4 0-6-1.8-6-3.5S8 2 9.5 3 12 8 12 8z" /><path d="M12 8c4 0 6-1.8 6-3.5S16 2 14.5 3 12 8 12 8z" />
+            </svg>
+            <span>Emballage cadeau offert</span>
+          </div>
         </div>
       </div>
     </div>

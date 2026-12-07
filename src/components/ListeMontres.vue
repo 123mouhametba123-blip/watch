@@ -1,7 +1,10 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
-import { montres } from '../montres.js'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { montres as montresSecours } from '../montres.js'
+import { recupererTousLesProduits } from '../api.js'
+import { prixEffectif } from '../panier.js'
 import CarteMontre from './CarteMontre.vue'
+import IconeMontre from './IconeMontre.vue'
 
 const emit = defineEmits(['ouvrir'])
 
@@ -18,7 +21,30 @@ const categorieChoisie = ref('Tous')
 const tranchePrix = ref('tous')
 const tri = ref('defaut')
 const page = ref(1)
-const parPage = 8
+const parPage = 4
+
+// Le catalogue vient de l'API Laravel ; le fichier local sert de secours hors-ligne.
+const produits = ref(montresSecours)
+
+async function chargerProduits() {
+  try {
+    const reponse = await recupererTousLesProduits()
+    if (Array.isArray(reponse?.data) && reponse.data.length) {
+      produits.value = reponse.data
+    }
+  } catch (erreur) {
+    console.warn('Catalogue local utilisé :', erreur.message)
+  }
+}
+
+onMounted(() => {
+  chargerProduits()
+  window.addEventListener('catalogue-mis-a-jour', chargerProduits)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('catalogue-mis-a-jour', chargerProduits)
+})
 
 const normaliser = (texte) =>
   (texte || '')
@@ -31,20 +57,21 @@ const resultats = computed(() => {
   const q = normaliser(recherche.value.trim())
   const tranche = tranches.find((t) => t.id === tranchePrix.value)
 
-  const liste = montres.filter((m) => {
+  const liste = produits.value.filter((m) => {
     const texte = normaliser(
       `${m.nom} ${m.marque} ${m.categorie} ${m.description} ${m.materiau} ${m.bracelet}`
     )
     const okRecherche = q === '' || texte.includes(q)
     const okCategorie = categorieChoisie.value === 'Tous' || m.categorie === categorieChoisie.value
-    const okPrix = m.prix >= tranche.min && m.prix <= tranche.max
+    const prix = prixEffectif(m)
+    const okPrix = prix >= tranche.min && prix <= tranche.max
     return okRecherche && okCategorie && okPrix
   })
 
   if (tri.value === 'prix-asc') {
-    liste.sort((a, b) => a.prix - b.prix)
+    liste.sort((a, b) => prixEffectif(a) - prixEffectif(b))
   } else if (tri.value === 'prix-desc') {
-    liste.sort((a, b) => b.prix - a.prix)
+    liste.sort((a, b) => prixEffectif(b) - prixEffectif(a))
   } else if (tri.value === 'nouveau') {
     liste.sort((a, b) => Number(b.nouveau) - Number(a.nouveau) || b.id - a.id)
   }
@@ -83,7 +110,7 @@ function reinitialiser() {
     <h2 class="titre-section">La collection</h2>
     <div class="ornement"><span></span></div>
     <p class="sous-titre-section">
-      {{ montres.length }} montres sélectionnées avec soin — trouvez la vôtre.
+      {{ produits.length }} montres sélectionnées avec soin — trouvez la vôtre.
     </p>
 
     <div class="barre-outils">
@@ -98,7 +125,11 @@ function reinitialiser() {
           placeholder="Rechercher une montre, une marque…"
           aria-label="Rechercher une montre"
         />
-        <button v-if="recherche" class="effacer" @click="recherche = ''" aria-label="Effacer">✕</button>
+        <button v-if="recherche" class="effacer" @click="recherche = ''" aria-label="Effacer">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
       </div>
 
       <div class="outils-selects">
@@ -149,7 +180,7 @@ function reinitialiser() {
     </div>
 
     <div v-else class="aucun-resultat">
-      <p class="aucun-emoji">⌚</p>
+      <IconeMontre class="aucun-icone" />
       <p>Aucune montre ne correspond à votre recherche.</p>
       <button class="btn btn-noir" @click="reinitialiser">Voir toute la collection</button>
     </div>

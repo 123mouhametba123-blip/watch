@@ -5,7 +5,27 @@ import { reactive, computed, watch } from 'vue'
 let panierSauvegarde = []
 const texte = localStorage.getItem('panier-montres')
 if (texte) {
-  panierSauvegarde = JSON.parse(texte)
+  try {
+    const parsed = JSON.parse(texte)
+    if (Array.isArray(parsed)) {
+      panierSauvegarde = parsed
+    }
+  } catch {
+    panierSauvegarde = []
+  }
+}
+
+export function aPromo(montre) {
+  return Boolean(montre?.prix_promo && montre.prix_promo > 0 && montre.prix_promo < montre.prix)
+}
+
+export function prixEffectif(montre) {
+  return aPromo(montre) ? montre.prix_promo : montre?.prix ?? 0
+}
+
+export function pourcentagePromo(montre) {
+  if (!aPromo(montre) || !montre.prix) return 0
+  return Math.round(((montre.prix - montre.prix_promo) / montre.prix) * 100)
 }
 
 export const panier = reactive({
@@ -39,6 +59,7 @@ export const totalPrix = computed(() => {
 })
 
 export function ajouterAuPanier(montre, quantite = 1) {
+  const prixUnitaire = prixEffectif(montre)
   let existant = null
   for (const article of panier.articles) {
     if (article.id === montre.id) {
@@ -47,12 +68,15 @@ export function ajouterAuPanier(montre, quantite = 1) {
   }
 
   if (existant) {
+    existant.nom = montre.nom
+    existant.prix = prixUnitaire
+    existant.image = montre.image
     existant.quantite = existant.quantite + quantite
   } else {
     panier.articles.push({
       id: montre.id,
       nom: montre.nom,
-      prix: montre.prix,
+      prix: prixUnitaire,
       image: montre.image,
       quantite: quantite,
     })

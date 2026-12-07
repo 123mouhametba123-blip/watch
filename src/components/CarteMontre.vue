@@ -1,6 +1,8 @@
 <script setup>
 import { ref } from 'vue'
-import { ajouterAuPanier, formaterPrix } from '../panier.js'
+import { ajouterAuPanier, aPromo, formaterPrix, pourcentagePromo, prixEffectif } from '../panier.js'
+import { estConnecte, ouvrirAuth } from '../auth.js'
+import IconeMontre from './IconeMontre.vue'
 
 const props = defineProps({
   montre: Object,
@@ -14,6 +16,13 @@ function ouvrir() {
 }
 
 function ajouter() {
+  if (props.montre.stock <= 0) return
+
+  if (!estConnecte.value) {
+    ouvrirAuth('inscription', () => ajouterAuPanier(props.montre))
+    return
+  }
+
   ajouterAuPanier(props.montre)
 }
 </script>
@@ -26,6 +35,7 @@ function ajouter() {
     @click="ouvrir"
     @keydown.enter="ouvrir"
   >
+    <span v-if="aPromo(props.montre)" class="promo-badge">-{{ pourcentagePromo(props.montre) }} %</span>
     <div class="carte-image">
       <img
         v-if="!imageCassee"
@@ -34,7 +44,7 @@ function ajouter() {
         loading="lazy"
         @error="imageCassee = true"
       />
-      <div v-else class="image-secours">⌚</div>
+      <div v-else class="image-secours"><IconeMontre /></div>
 
       <span class="etiquette">{{ props.montre.categorie }}</span>
       <span v-if="props.montre.nouveau" class="etiquette etiquette-nouveau">Nouveau</span>
@@ -53,11 +63,17 @@ function ajouter() {
       </div>
 
       <div class="carte-bas">
-        <span class="prix">{{ formaterPrix(props.montre.prix) }}</span>
-        <button class="btn btn-noir btn-petit" @click.stop="ajouter">
-          Ajouter
-        </button>
+        <!-- Prix normal (toujours visible) -->
+        <span v-if="!aPromo(props.montre)" class="prix">{{ formaterPrix(props.montre.prix) }}</span>
+        <!-- Cas avec promotion : prix barré + prix soldes en dessous -->
+        <span v-else>
+          <p><del>{{ formaterPrix(props.montre.prix_original ?? props.montre.prix) }}</del></p>
+          <p class="prix-promo">{{ formaterPrix(prixEffectif(props.montre)) }}</p>
+        </span>
       </div>
+      <button class="btn btn-noir btn-petit" :disabled="props.montre.stock <= 0" @click.stop="ajouter">
+        {{ props.montre.stock > 0 ? 'Ajouter' : 'Épuisé' }}
+      </button>
     </div>
   </article>
 </template>

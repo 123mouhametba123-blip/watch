@@ -1,0 +1,59 @@
+<?php
+
+use App\Http\Controllers\Admin\AdminOrderController;
+use App\Http\Controllers\Admin\AdminProductController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\OrderController;
+use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\ProductController;
+use App\Http\Controllers\SandboxController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('v1')->group(function (): void {
+    Route::get('/produits', [ProductController::class, 'index'])->name('produits.index');
+    Route::get('/produits/{product}', [ProductController::class, 'show'])->name('produits.show');
+
+    Route::post('/auth/inscription', [AuthController::class, 'inscription'])
+        ->middleware('throttle:10,1')
+        ->name('auth.inscription');
+    Route::post('/auth/connexion', [AuthController::class, 'connexion'])
+        ->middleware('throttle:10,1')
+        ->name('auth.connexion');
+
+    Route::middleware('auth:sanctum')->group(function (): void {
+        Route::get('/auth/moi', [AuthController::class, 'moi'])->name('auth.moi');
+        Route::post('/auth/deconnexion', [AuthController::class, 'deconnexion'])->name('auth.deconnexion');
+
+        Route::post('/commandes', [OrderController::class, 'store'])
+            ->middleware('throttle:30,1')
+            ->name('commandes.store');
+        Route::get('/mes-commandes', [OrderController::class, 'mesCommandes'])->name('commandes.mes');
+        Route::get('/commandes/{order:numero}', [OrderController::class, 'show'])->name('commandes.show');
+
+        Route::post('/commandes/{order:numero}/paiement', [PaymentController::class, 'initier'])
+            ->name('paiements.initier');
+    });
+
+    Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function (): void {
+        Route::get('/produits', [AdminProductController::class, 'index'])->name('admin.produits.index');
+        Route::post('/produits', [AdminProductController::class, 'store'])->name('admin.produits.store');
+        Route::match(['put', 'patch'], '/produits/{product}', [AdminProductController::class, 'update'])
+            ->name('admin.produits.update');
+        Route::delete('/produits/{product}', [AdminProductController::class, 'destroy'])
+            ->name('admin.produits.destroy');
+
+        Route::get('/commandes', [AdminOrderController::class, 'index'])->name('admin.commandes.index');
+        Route::patch('/commandes/{order:numero}/statut', [AdminOrderController::class, 'changerStatut'])
+            ->name('admin.commandes.statut');
+    });
+
+    Route::get('/paiements/retour', [PaymentController::class, 'retour'])->name('paiements.retour');
+    Route::post('/paiements/ipn', [PaymentController::class, 'ipn'])->name('paiements.ipn');
+
+    Route::get('/paiements/sandbox/{token}', [SandboxController::class, 'page'])
+        ->name('paiements.sandbox.page');
+    Route::post('/paiements/sandbox/{token}/payer', [SandboxController::class, 'payer'])
+        ->name('paiements.sandbox.payer');
+    Route::post('/paiements/sandbox/{token}/annuler', [SandboxController::class, 'annuler'])
+        ->name('paiements.sandbox.annuler');
+});

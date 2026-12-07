@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import EnTete from './components/EnTete.vue'
 import Hero from './components/Hero.vue'
 import ListeMontres from './components/ListeMontres.vue'
@@ -7,9 +7,49 @@ import DetailMontre from './components/DetailMontre.vue'
 import PanierTiroir from './components/PanierTiroir.vue'
 import CommandeModal from './components/CommandeModal.vue'
 import PiedDePage from './components/PiedDePage.vue'
+import AuthModal from './components/AuthModal.vue'
+import MesCommandes from './components/MesCommandes.vue'
+import AdminPanel from './components/AdminPanel.vue'
+import { estAdmin, estConnecte, initialiserAuth, ouvrirAuth } from './auth.js'
 
 const commandeOuverte = ref(false)
+const commandesOuvertes = ref(false)
+const adminOuvert = ref(false)
 const montreSelectionnee = ref(null)
+const paiementRetour = ref(null)
+
+function ouvrirAdmin() {
+  if (!estAdmin.value) {
+    ouvrirAuth('connexion')
+    return
+  }
+
+  adminOuvert.value = true
+}
+
+watch(estAdmin, (admin) => {
+  if (!admin) adminOuvert.value = false
+})
+
+watch(estConnecte, (connecte) => {
+  if (!connecte) commandesOuvertes.value = false
+})
+
+onMounted(() => {
+  initialiserAuth()
+
+  const parametres = new URLSearchParams(window.location.search)
+  const statut = parametres.get('paiement')
+
+  if (!statut) return
+
+  paiementRetour.value = {
+    statut,
+    numero: parametres.get('numero'),
+  }
+
+  window.history.replaceState({}, '', window.location.pathname + window.location.hash)
+})
 
 function ouvrirDetail(montre) {
   montreSelectionnee.value = montre
@@ -21,7 +61,42 @@ function fermerDetail() {
 </script>
 
 <template>
-  <EnTete />
+  <EnTete
+    @commandes="commandesOuvertes = true"
+    @admin="ouvrirAdmin"
+  />
+
+  <div
+    v-if="paiementRetour"
+    class="banniere-paiement"
+    :class="paiementRetour.statut"
+    role="status"
+  >
+    <svg v-if="paiementRetour.statut === 'succes'" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.7 2.7L16.5 9" />
+    </svg>
+    <svg v-else width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" /><path d="M12 8v5" /><path d="M12 16.5h.01" />
+    </svg>
+    <p v-if="paiementRetour.statut === 'succes'">
+      Paiement confirmé — commande <strong>{{ paiementRetour.numero }}</strong> validée. Nous vous contactons pour la livraison.
+    </p>
+    <p v-else-if="paiementRetour.statut === 'annule'">
+      Le paiement de la commande <strong>{{ paiementRetour.numero }}</strong> a été annulé. Votre panier n'a pas été débité.
+    </p>
+    <p v-else-if="paiementRetour.statut === 'attente'">
+      Paiement en attente pour la commande <strong>{{ paiementRetour.numero }}</strong>. Nous vérifions la transaction.
+    </p>
+    <p v-else>
+      Nous n'avons pas retrouvé ce paiement. Contactez-nous si le montant a été débité.
+    </p>
+    <button type="button" class="fermer-banniere" aria-label="Fermer la notification" @click="paiementRetour = null">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+        <path d="M6 6l12 12M18 6 6 18" />
+      </svg>
+    </button>
+  </div>
+
   <main>
     <Hero />
 
@@ -62,4 +137,7 @@ function fermerDetail() {
   />
   <PanierTiroir @commander="commandeOuverte = true" />
   <CommandeModal :visible="commandeOuverte" @fermer="commandeOuverte = false" />
+  <AuthModal />
+  <MesCommandes :visible="commandesOuvertes" @fermer="commandesOuvertes = false" />
+  <AdminPanel v-if="adminOuvert" @fermer="adminOuvert = false" />
 </template>
