@@ -35,6 +35,7 @@ class StoreOrderRequest extends FormRequest
                 'wave',
                 'orange',
             ])],
+            'code_promo' => ['nullable', 'string', 'max:50'],
             'articles' => ['required', 'array', 'min:1', 'max:20'],
             'articles.*.product_id' => ['required', 'integer', 'distinct', 'exists:products,id'],
             'articles.*.quantite' => ['required', 'integer', 'min:1', 'max:10'],

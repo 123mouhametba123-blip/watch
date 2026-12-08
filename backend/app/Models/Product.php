@@ -83,6 +83,22 @@ class Product extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    /**
+     * @return HasMany<Review, $this>
+     */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
+    }
+
+    /**
+     * @return HasMany<Review, $this>
+     */
+    public function avisApprouves(): HasMany
+    {
+        return $this->reviews()->where('approuve', true);
+    }
+
     #[Scope]
     protected function recherche(Builder $query, ?string $terme): Builder
     {

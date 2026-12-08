@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Promotion;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -27,9 +28,9 @@ class OrderService
      * @param  array{nom: string, telephone: string, ville: string, adresse: string}  $client
      * @param  list<array{product_id: int, quantite: int}>  $articles
      */
-    public function creer(int $utilisateurId, array $client, string $paiement, array $articles): Order
+    public function creer(int $utilisateurId, array $client, string $paiement, array $articles, ?string $codePromo = null): Order
     {
-        return DB::transaction(function () use ($utilisateurId, $client, $paiement, $articles): Order {
+        return DB::transaction(function () use ($utilisateurId, $client, $paiement, $articles, $codePromo): Order {
             $quantites = [];
 
             foreach ($articles as $article) {
@@ -81,6 +82,11 @@ class OrderService
                 $total += $prixUnitaire * $quantite;
             }
 
+            $sousTotal = $total;
+            $promotion = Promotion::trouverActif($codePromo);
+            $remise = $promotion?->remisePour($sousTotal) ?? 0;
+            $fraisLivraison = $this->fraisLivraison($client['ville'], $sousTotal);
+
             $commande = Order::create([
                 'user_id' => $utilisateurId,
                 'numero' => $this->genererNumero(),
@@ -91,7 +97,11 @@ class OrderService
                 'paiement' => $paiement,
                 'statut' => Order::STATUT_EN_ATTENTE,
                 'stock_reserve' => false,
-                'total' => $total,
+                'sous_total' => $sousTotal,
+                'remise' => $remise,
+                'frais_livraison' => $fraisLivraison,
+                'code_promo' => $promotion?->code,
+                'total' => max(0, $sousTotal - $remise) + $fraisLivraison,
                 'devise' => 'FCFA',
             ]);
 
@@ -264,6 +274,29 @@ class OrderService
         }
 
         $commande->update(['stock_reserve' => false]);
+    }
+
+    /**
+     * Frais de livraison selon la ville, offerts au-delà du seuil configuré.
+     */
+    private function fraisLivraison(string $ville, int $sousTotal): int
+    {
+        $seuil = (int) config('boutique.livraison_offerte_seuil', 150000);
+
+        if ($sousTotal >= $seuil) {
+            return 0;
+        }
+
+        $tarifs = config('boutique.frais_livraison', []);
+        $normalisee = mb_strtolower(trim($ville));
+
+        foreach ($tarifs as $nom => $montant) {
+            if (mb_strtolower($nom) === $normalisee) {
+                return (int) $montant;
+            }
+        }
+
+        return (int) config('boutique.frais_livraison_defaut', 3000);
     }
 
     private function genererNumero(): string

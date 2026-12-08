@@ -38,6 +38,10 @@ class Order extends Model
         'paiement',
         'statut',
         'stock_reserve',
+        'sous_total',
+        'remise',
+        'frais_livraison',
+        'code_promo',
         'total',
         'devise',
         'reference_paiement',
@@ -51,6 +55,9 @@ class Order extends Model
     {
         return [
             'stock_reserve' => 'boolean',
+            'sous_total' => 'integer',
+            'remise' => 'integer',
+            'frais_livraison' => 'integer',
             'total' => 'integer',
             'payload' => 'array',
         ];

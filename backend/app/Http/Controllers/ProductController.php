@@ -12,6 +12,8 @@ class ProductController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $produits = Product::query()
+            ->withCount(['avisApprouves as nombre_avis'])
+            ->withAvg(['avisApprouves as note_moyenne'], 'note')
             ->recherche($request->string('q')->toString() ?: null)
             ->categorie($request->string('categorie')->toString() ?: null)
             ->prixEntre(
@@ -30,6 +32,27 @@ class ProductController extends Controller
 
     public function show(Product $product): ProductResource
     {
-        return new ProductResource($product);
+        return new ProductResource(
+            $product->loadCount(['avisApprouves as nombre_avis'])
+                ->loadAvg(['avisApprouves as note_moyenne'], 'note'),
+        );
+    }
+
+    public function similaires(Product $product): AnonymousResourceCollection
+    {
+        $similaires = Product::query()
+            ->withCount(['avisApprouves as nombre_avis'])
+            ->withAvg(['avisApprouves as note_moyenne'], 'note')
+            ->whereKeyNot($product->getKey())
+            ->where(function ($query) use ($product): void {
+                $query->where('categorie', $product->categorie)
+                    ->orWhere('marque', $product->marque);
+            })
+            ->orderByRaw('CASE WHEN marque = ? THEN 0 ELSE 1 END', [$product->marque])
+            ->orderByDesc('stock')
+            ->limit(4)
+            ->get();
+
+        return ProductResource::collection($similaires);
     }
 }

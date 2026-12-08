@@ -1,18 +1,9 @@
 <script setup>
 import { panier, totalPrix, changerQuantite, retirerDuPanier, formaterPrix } from '../panier.js'
-import { estConnecte, ouvrirAuth } from '../auth.js'
 
 const emit = defineEmits(['commander'])
 
 function commander() {
-  if (!estConnecte.value) {
-    ouvrirAuth('inscription', () => {
-      panier.ouvert = false
-      emit('commander')
-    })
-    return
-  }
-
   panier.ouvert = false
   emit('commander')
 }

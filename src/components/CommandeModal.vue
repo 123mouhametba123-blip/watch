@@ -1,8 +1,10 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { panier, totalPrix, viderPanier, formaterPrix } from '../panier.js'
-import { creerCommande } from '../api.js'
+import { creerCommande, verifierCodePromo } from '../api.js'
 import { auth, estConnecte, ouvrirAuth } from '../auth.js'
+import { SEUIL_LIVRAISON_GRATUITE, VILLES_LIVRAISON, fraisLivraison } from '../constantes.js'
+import { track } from '../analytics.js'
 
 const props = defineProps({ visible: Boolean })
 const emit = defineEmits(['fermer'])
@@ -12,12 +14,63 @@ const telephone = ref('')
 const ville = ref('')
 const adresse = ref('')
 const paiement = ref('livraison')
+const codePromo = ref('')
+const promoAppliquee = ref(null)
+const promoErreur = ref('')
+const promoEnCours = ref(false)
 const erreur = ref('')
 const numeroCommande = ref('')
+const totalConfirme = ref(0)
 const enCours = ref(false)
 
+const sousTotal = computed(() => totalPrix.value)
+const remise = computed(() => promoAppliquee.value?.remise || 0)
+const frais = computed(() => fraisLivraison(ville.value, sousTotal.value))
+const total = computed(() => Math.max(0, sousTotal.value - remise.value) + frais.value)
+
+function appliquerPromo() {
+  const code = codePromo.value.trim()
+
+  if (code === '') {
+    promoAppliquee.value = null
+    promoErreur.value = ''
+    return
+  }
+
+  if (promoEnCours.value) return
+
+  promoEnCours.value = true
+  promoErreur.value = ''
+
+  verifierCodePromo(code, sousTotal.value)
+    .then((reponse) => {
+      promoAppliquee.value = reponse
+      promoErreur.value = ''
+      track('code_promo_applique', { code: reponse.code, remise: reponse.remise })
+    })
+    .catch((erreurApi) => {
+      promoAppliquee.value = null
+      promoErreur.value = erreurApi?.message || "Ce code promo n'est pas valide."
+    })
+    .finally(() => {
+      promoEnCours.value = false
+    })
+}
+
+function retirerPromo() {
+  promoAppliquee.value = null
+  codePromo.value = ''
+  promoErreur.value = ''
+}
+
 watch([() => props.visible, estConnecte], ([visible, connecte]) => {
-  if (visible && connecte && nom.value.trim() === '' && auth.utilisateur) {
+  if (!visible) return
+
+  if (ville.value.trim() === '') {
+    ville.value = 'Dakar'
+  }
+
+  if (connecte && nom.value.trim() === '' && auth.utilisateur) {
     nom.value = auth.utilisateur.name
   }
 })
@@ -72,10 +125,17 @@ async function valider() {
         adresse: adresse.value.trim(),
       },
       paiement: paiement.value,
+      code_promo: promoAppliquee.value?.code || null,
       articles: panier.articles.map((article) => ({
         product_id: article.id,
         quantite: article.quantite,
       })),
+    })
+
+    track('commande_validee', {
+      paiement: paiement.value,
+      total: reponse.order?.total ?? total.value,
+      articles: panier.articles.length,
     })
 
     if (reponse.payment?.url) {
@@ -85,6 +145,7 @@ async function valider() {
     }
 
     numeroCommande.value = reponse.order.numero
+    totalConfirme.value = reponse.order?.total ?? total.value
     viderPanier()
   } catch (erreurApi) {
     erreur.value = messageErreur(erreurApi)
@@ -95,10 +156,14 @@ async function valider() {
 
 function fermer() {
   numeroCommande.value = ''
+  totalConfirme.value = 0
   nom.value = ''
   telephone.value = ''
   ville.value = ''
   adresse.value = ''
+  codePromo.value = ''
+  promoAppliquee.value = null
+  promoErreur.value = ''
   emit('fermer')
 }
 </script>
@@ -136,6 +201,7 @@ function fermer() {
         </div>
         <h2>Merci {{ nom }} !</h2>
         <p>Votre commande <strong>{{ numeroCommande }}</strong> est bien enregistrée.</p>
+        <p>Total : <strong>{{ formaterPrix(totalConfirme) }}</strong>.</p>
         <p>Nous vous appelons très vite au {{ telephone }} pour confirmer la livraison.</p>
         <button class="btn btn-noir" @click="fermer">Retour à la boutique</button>
       </div>
@@ -149,18 +215,56 @@ function fermer() {
             <span>{{ article.nom }} × {{ article.quantite }}</span>
             <span>{{ formaterPrix(article.prix * article.quantite) }}</span>
           </div>
+          <div class="recap-ligne recap-sous-total">
+            <span>Sous-total</span>
+            <span>{{ formaterPrix(sousTotal) }}</span>
+          </div>
+          <div v-if="remise > 0" class="recap-ligne recap-remise">
+            <span>Remise {{ promoAppliquee.code }}</span>
+            <span>-{{ formaterPrix(remise) }}</span>
+          </div>
+          <div class="recap-ligne recap-livraison">
+            <span>Livraison</span>
+            <span>{{ frais === 0 ? 'Offerte' : formaterPrix(frais) }}</span>
+          </div>
           <div class="recap-ligne recap-total">
             <span>Total</span>
-            <span>{{ formaterPrix(totalPrix) }}</span>
+            <span>{{ formaterPrix(total) }}</span>
           </div>
+        </div>
+
+        <div class="bloc-promo">
+          <label>
+            Code promo
+            <div class="promo-champ">
+              <input v-model="codePromo" type="text" placeholder="Ex : AURUM10" @keydown.enter.prevent="appliquerPromo" />
+              <button type="button" class="btn btn-noir" :disabled="promoEnCours" @click="appliquerPromo">
+                {{ promoEnCours ? '…' : 'Appliquer' }}
+              </button>
+            </div>
+          </label>
+          <p v-if="promoAppliquee" class="promo-succes">
+            {{ promoAppliquee.libelle }} appliqué.
+            <button type="button" class="lien-reinit" @click="retirerPromo">Retirer</button>
+          </p>
+          <p v-else-if="promoErreur" class="erreur">{{ promoErreur }}</p>
         </div>
 
         <label>Nom complet <input v-model="nom" type="text" placeholder="Ex : Mouhamed Diop" /></label>
         <label>Téléphone <input v-model="telephone" type="tel" placeholder="Ex : 77 123 45 67" /></label>
         <div class="deux-colonnes">
-          <label>Ville <input v-model="ville" type="text" placeholder="Dakar" /></label>
+          <label>
+            Ville
+            <input v-model="ville" type="text" list="villes-livraison" placeholder="Dakar" />
+            <datalist id="villes-livraison">
+              <option v-for="item in VILLES_LIVRAISON" :key="item.nom" :value="item.nom"></option>
+            </datalist>
+          </label>
           <label>Adresse <input v-model="adresse" type="text" placeholder="Quartier, rue..." /></label>
         </div>
+        <p v-if="ville && sousTotal < SEUIL_LIVRAISON_GRATUITE" class="note-livraison">
+          Livraison offerte dès {{ SEUIL_LIVRAISON_GRATUITE.toLocaleString('fr-FR') }} FCFA d'achat.
+        </p>
 
         <p class="label-titre">Mode de paiement</p>
         <div class="paiements">

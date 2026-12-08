@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { panier, nombreArticles } from '../panier.js'
+import { favoris, nombreFavoris } from '../favoris.js'
+import { ouvrirInfo } from '../infos.js'
 import { sombre, basculerTheme } from '../theme.js'
 import {
   auth,
@@ -59,7 +61,7 @@ onBeforeUnmount(() => document.removeEventListener('click', clicExterieur))
     <nav class="menu">
       <a href="#collection">Collection</a>
       <a href="#apropos">Notre maison</a>
-      <a href="#contact">Contact</a>
+      <a href="#contact" @click.prevent="ouvrirInfo('contact')">Contact</a>
     </nav>
 
     <div class="entete-actions">
@@ -105,6 +107,18 @@ onBeforeUnmount(() => document.removeEventListener('click', clicExterieur))
         <svg v-else width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" />
         </svg>
+      </button>
+
+      <button
+        class="btn-panier btn-favoris"
+        type="button"
+        aria-label="Ouvrir mes favoris"
+        @click="favoris.ouvert = true"
+      >
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20s-6.5-4-9-8.2C.8 8.4 2.6 4.5 6.2 4.5c2 0 3.4 1.1 4.3 2.4.4.5 1.1.5 1.5 0 .9-1.3 2.3-2.4 4.3-2.4 3.6 0 5.4 3.9 3.2 7.3C18.5 16 12 20 12 20z" />
+        </svg>
+        <span v-if="nombreFavoris > 0" class="pastille pastille-favoris">{{ nombreFavoris }}</span>
       </button>
 
       <button class="btn-panier" @click="panier.ouvert = true" aria-label="Ouvrir le panier">

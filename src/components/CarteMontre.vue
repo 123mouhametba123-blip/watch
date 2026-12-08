@@ -1,7 +1,7 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { ajouterAuPanier, aPromo, formaterPrix, pourcentagePromo, prixEffectif } from '../panier.js'
-import { estConnecte, ouvrirAuth } from '../auth.js'
+import { basculerFavori, estFavori } from '../favoris.js'
 import IconeMontre from './IconeMontre.vue'
 
 const props = defineProps({
@@ -11,19 +11,22 @@ const emit = defineEmits(['ouvrir'])
 
 const imageCassee = ref(false)
 
+const etoiles = computed(() => {
+  const remplies = Math.round(Number(props.montre.note_moyenne) || 0)
+  return '★'.repeat(remplies) + '☆'.repeat(5 - remplies)
+})
+
 function ouvrir() {
   emit('ouvrir', props.montre)
 }
 
 function ajouter() {
   if (props.montre.stock <= 0) return
-
-  if (!estConnecte.value) {
-    ouvrirAuth('inscription', () => ajouterAuPanier(props.montre))
-    return
-  }
-
   ajouterAuPanier(props.montre)
+}
+
+function favori() {
+  basculerFavori(props.montre)
 }
 </script>
 
@@ -48,12 +51,28 @@ function ajouter() {
 
       <span class="etiquette">{{ props.montre.categorie }}</span>
       <span v-if="props.montre.nouveau" class="etiquette etiquette-nouveau">Nouveau</span>
+      <button
+        type="button"
+        class="carte-favori"
+        :class="{ actif: estFavori(props.montre.id) }"
+        :aria-label="estFavori(props.montre.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'"
+        :aria-pressed="estFavori(props.montre.id)"
+        @click.stop="favori"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" :fill="estFavori(props.montre.id) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20s-6.5-4-9-8.2C.8 8.4 2.6 4.5 6.2 4.5c2 0 3.4 1.1 4.3 2.4.4.5 1.1.5 1.5 0 .9-1.3 2.3-2.4 4.3-2.4 3.6 0 5.4 3.9 3.2 7.3C18.5 16 12 20 12 20z" />
+        </svg>
+      </button>
       <span class="carte-survol">Voir le détail</span>
     </div>
 
     <div class="carte-corps">
       <p class="carte-marque">{{ props.montre.marque }}</p>
       <h3>{{ props.montre.nom }}</h3>
+      <p v-if="props.montre.nombre_avis > 0" class="carte-note">
+        <span class="etoiles" aria-hidden="true">{{ etoiles }}</span>
+        <span>{{ props.montre.note_moyenne }} · {{ props.montre.nombre_avis }} avis</span>
+      </p>
       <p class="carte-desc">{{ props.montre.description }}</p>
 
       <div class="carte-specs">

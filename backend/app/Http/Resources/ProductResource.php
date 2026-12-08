@@ -38,6 +38,8 @@ class ProductResource extends JsonResource
             'description' => $this->description,
             'image' => $this->image,
             'images' => $this->images ?? [],
+            'note_moyenne' => $this->note_moyenne !== null ? round((float) $this->note_moyenne, 1) : null,
+            'nombre_avis' => (int) ($this->nombre_avis ?? 0),
         ];
 
         if ($this->aPromo()) {

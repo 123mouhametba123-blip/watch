@@ -22,6 +22,10 @@ class OrderResource extends JsonResource
             'numero' => $this->numero,
             'statut' => $this->statut,
             'paiement' => $this->paiement,
+            'sous_total' => $this->sous_total ?? $this->total,
+            'remise' => $this->remise ?? 0,
+            'frais_livraison' => $this->frais_livraison ?? 0,
+            'code_promo' => $this->code_promo,
             'total' => $this->total,
             'devise' => $this->devise,
             'client' => [

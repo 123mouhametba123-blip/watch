@@ -32,6 +32,19 @@ function formaterDate(iso) {
   })
 }
 
+const etapes = ['Commande reçue', 'Confirmée', 'Finalisée']
+
+function progression(statut) {
+  if (statut === 'payee') return 3
+  if (statut === 'confirmee') return 2
+  if (statut === 'en_attente') return 1
+  return 0
+}
+
+function commandeAnnulee(statut) {
+  return statut === 'annulee' || statut === 'echouee'
+}
+
 async function charger() {
   chargement.value = true
   erreur.value = ''
@@ -96,11 +109,35 @@ function changerPage(nouvelle) {
               <span class="statut" :class="commande.statut">{{ statuts[commande.statut] || commande.statut }}</span>
             </div>
 
+            <div
+              v-if="!commandeAnnulee(commande.statut)"
+              class="commande-etapes"
+              :style="{ '--progression': progression(commande.statut) }"
+            >
+              <div
+                v-for="(etape, index) in etapes"
+                :key="etape"
+                class="commande-etape"
+                :class="{ atteinte: index < progression(commande.statut) }"
+              >
+                <span class="etape-point" aria-hidden="true"></span>
+                <span class="etape-label">{{ etape }}</span>
+              </div>
+            </div>
+            <p v-else class="commande-annulee">
+              Cette commande a été {{ commande.statut === 'annulee' ? 'annulée' : 'échouée' }}.
+            </p>
+
             <ul class="commande-articles">
               <li v-for="item in commande.items" :key="item.nom + item.quantite">
                 {{ item.nom }} × {{ item.quantite }}
               </li>
             </ul>
+
+            <div v-if="commande.remise > 0 || commande.frais_livraison > 0" class="commande-details">
+              <span v-if="commande.remise > 0">Remise {{ commande.code_promo }} : -{{ formaterMontant(commande.remise) }}</span>
+              <span v-if="commande.frais_livraison > 0">Livraison : {{ formaterMontant(commande.frais_livraison) }}</span>
+            </div>
 
             <div class="commande-bas">
               <span>Total</span>

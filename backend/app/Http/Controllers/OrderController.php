@@ -27,6 +27,7 @@ class OrderController extends Controller
             $donnees['client'],
             $donnees['paiement'],
             $donnees['articles'],
+            $donnees['code_promo'] ?? null,
         );
 
         if ($donnees['paiement'] === Order::PAIEMENT_LIVRAISON) {

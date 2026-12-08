@@ -21,7 +21,9 @@ const categorieChoisie = ref('Tous')
 const tranchePrix = ref('tous')
 const tri = ref('defaut')
 const page = ref(1)
-const parPage = 4
+const parPage = 8
+const chargement = ref(true)
+const suggestionsOuvertes = ref(false)
 
 // Le catalogue vient de l'API Laravel ; le fichier local sert de secours hors-ligne.
 const produits = ref(montresSecours)
@@ -34,10 +36,51 @@ async function chargerProduits() {
     }
   } catch (erreur) {
     console.warn('Catalogue local utilisé :', erreur.message)
+  } finally {
+    chargement.value = false
   }
 }
 
+const trisValides = ['defaut', 'prix-asc', 'prix-desc', 'nouveau']
+
+function lireUrl() {
+  const parametres = new URLSearchParams(window.location.search)
+  const q = parametres.get('q')
+  const categorie = parametres.get('categorie')
+  const prix = parametres.get('prix')
+  const triUrl = parametres.get('tri')
+  const numeroPage = Number(parametres.get('page'))
+
+  if (q) recherche.value = q
+  if (categories.includes(categorie)) categorieChoisie.value = categorie
+  if (tranches.some((tranche) => tranche.id === prix)) tranchePrix.value = prix
+  if (trisValides.includes(triUrl)) tri.value = triUrl
+  if (Number.isInteger(numeroPage) && numeroPage >= 1) page.value = numeroPage
+}
+
+function synchroniserUrl() {
+  const parametres = new URLSearchParams(window.location.search)
+
+  const valeurs = {
+    q: recherche.value.trim(),
+    categorie: categorieChoisie.value === 'Tous' ? '' : categorieChoisie.value,
+    prix: tranchePrix.value === 'tous' ? '' : tranchePrix.value,
+    tri: tri.value === 'defaut' ? '' : tri.value,
+    page: page.value > 1 ? String(page.value) : '',
+  }
+
+  for (const [cle, valeur] of Object.entries(valeurs)) {
+    if (valeur) parametres.set(cle, valeur)
+    else parametres.delete(cle)
+  }
+
+  const requete = parametres.toString()
+  const url = window.location.pathname + (requete ? `?${requete}` : '') + window.location.hash
+  window.history.replaceState({}, '', url)
+}
+
 onMounted(() => {
+  lireUrl()
   chargerProduits()
   window.addEventListener('catalogue-mis-a-jour', chargerProduits)
 })
@@ -52,6 +95,20 @@ const normaliser = (texte) =>
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+
+const suggestions = computed(() => {
+  const q = normaliser(recherche.value.trim())
+  if (q.length < 2) return []
+
+  return produits.value
+    .filter((montre) => normaliser(`${montre.nom} ${montre.marque}`).includes(q))
+    .slice(0, 5)
+})
+
+function choisirSuggestion(montre) {
+  recherche.value = montre.nom
+  suggestionsOuvertes.value = false
+}
 
 const resultats = computed(() => {
   const q = normaliser(recherche.value.trim())
@@ -90,6 +147,8 @@ watch([recherche, categorieChoisie, tranchePrix, tri], () => {
   page.value = 1
 })
 
+watch([recherche, categorieChoisie, tranchePrix, tri, page], synchroniserUrl)
+
 function changerPage(nouvelle) {
   if (nouvelle < 1 || nouvelle > totalPages.value) return
   page.value = nouvelle
@@ -124,12 +183,24 @@ function reinitialiser() {
           type="search"
           placeholder="Rechercher une montre, une marque…"
           aria-label="Rechercher une montre"
+          aria-autocomplete="list"
+          @focus="suggestionsOuvertes = true"
+          @blur="suggestionsOuvertes = false"
         />
         <button v-if="recherche" class="effacer" @click="recherche = ''" aria-label="Effacer">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6 6 18" />
           </svg>
         </button>
+
+        <ul v-if="suggestionsOuvertes && suggestions.length" class="suggestions" role="listbox" aria-label="Suggestions">
+          <li v-for="suggestion in suggestions" :key="suggestion.id">
+            <button type="button" @mousedown.prevent="choisirSuggestion(suggestion)">
+              <span>{{ suggestion.nom }}</span>
+              <em>{{ suggestion.marque }}</em>
+            </button>
+          </li>
+        </ul>
       </div>
 
       <div class="outils-selects">
@@ -170,7 +241,19 @@ function reinitialiser() {
       </button>
     </div>
 
-    <div v-if="montresAffichees.length" class="grille">
+    <div v-if="chargement" class="grille" aria-hidden="true">
+      <div v-for="n in parPage" :key="n" class="carte carte-squelette">
+        <div class="squelette squelette-image"></div>
+        <div class="carte-corps">
+          <div class="squelette squelette-ligne courte"></div>
+          <div class="squelette squelette-ligne"></div>
+          <div class="squelette squelette-ligne moyenne"></div>
+          <div class="squelette squelette-prix"></div>
+        </div>
+      </div>
+    </div>
+
+    <div v-else-if="montresAffichees.length" class="grille">
       <CarteMontre
         v-for="montre in montresAffichees"
         :key="montre.id"

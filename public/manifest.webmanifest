@@ -1,0 +1,27 @@
+{
+  "name": "Maison Aurum — Montres d'exception",
+  "short_name": "Maison Aurum",
+  "description": "Montres d'exception sélectionnées à Dakar : livraison 24–48 h, garantie officielle et paiement sécurisé.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f7f3ec",
+  "theme_color": "#0f0d0b",
+  "icons": [
+    {
+      "src": "/icone.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icone.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

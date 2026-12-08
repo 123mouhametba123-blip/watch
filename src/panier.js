@@ -1,5 +1,7 @@
 // Le panier : simple et partagé par tous les composants.
 import { reactive, computed, watch } from 'vue'
+import { notifier } from './toast.js'
+import { track } from './analytics.js'
 
 // On récupère le panier sauvegardé dans le navigateur (s'il existe)
 let panierSauvegarde = []
@@ -82,6 +84,8 @@ export function ajouterAuPanier(montre, quantite = 1) {
     })
   }
   panier.ouvert = true
+  notifier(`${montre.nom} ajouté au panier.`, 'succes')
+  track('ajouter_panier', { produit: montre.nom, quantite, prix: prixUnitaire })
 }
 
 export function changerQuantite(id, changement) {

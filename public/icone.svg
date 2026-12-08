@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Maison Aurum">
+  <rect width="512" height="512" rx="96" fill="#0f0d0b" />
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#c8a35a" stroke-width="14" />
+  <circle cx="256" cy="256" r="112" fill="none" stroke="#c8a35a" stroke-width="3" opacity="0.6" />
+  <path d="M256 166v96l66 40" fill="none" stroke="#c8a35a" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="256" cy="256" r="14" fill="#c8a35a" />
+  <path d="M214 118h84M214 394h84" stroke="#c8a35a" stroke-width="18" stroke-linecap="round" />
+</svg>

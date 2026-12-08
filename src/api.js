@@ -157,3 +157,72 @@ export function changerStatutCommande(numero, statut) {
     body: JSON.stringify({ statut }),
   })
 }
+
+export function recupererAvisProduit(id) {
+  return requete(`/produits/${id}/avis`)
+}
+
+export function envoyerAvisProduit(id, avis) {
+  return requete(`/produits/${id}/avis`, {
+    method: 'POST',
+    body: JSON.stringify(avis),
+  })
+}
+
+export function recupererProduitsSimilaires(id) {
+  return requete(`/produits/${id}/similaires`)
+}
+
+export function verifierCodePromo(code, sousTotal) {
+  return requete('/promotions/verifier', {
+    method: 'POST',
+    body: JSON.stringify({ code, sous_total: sousTotal }),
+  })
+}
+
+export function recupererAvisAdmin(parametres = {}) {
+  return requete(avecParametres('/admin/avis', parametres))
+}
+
+export function modererAvis(id, approuve) {
+  return requete(`/admin/avis/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ approuve }),
+  })
+}
+
+export function supprimerAvis(id) {
+  return requete(`/admin/avis/${id}`, { method: 'DELETE' })
+}
+
+export function recupererStatistiquesAdmin() {
+  return requete('/admin/statistiques')
+}
+
+export async function televerserImage(fichier) {
+  const formulaire = new FormData()
+  formulaire.append('image', fichier)
+
+  const jeton = localStorage.getItem(CLE_JETON)
+  const reponse = await fetch(BASE + '/admin/upload-image', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}),
+    },
+    body: formulaire,
+  })
+
+  const donnees = await reponse.json().catch(() => null)
+
+  if (!reponse.ok) {
+    const erreur = new Error(
+      donnees?.message || donnees?.errors?.image?.[0] || "L'envoi de l'image a échoué."
+    )
+    erreur.statut = reponse.status
+    erreur.donnees = donnees
+    throw erreur
+  }
+
+  return donnees
+}
