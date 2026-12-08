@@ -8,9 +8,11 @@ mkdir -p \
     storage/framework/sessions \
     storage/framework/views \
     storage/logs \
-    bootstrap/cache
+    bootstrap/cache \
+    public/uploads/produits
 
-chown -R www-data:www-data storage bootstrap/cache
+chown -R www-data:www-data storage bootstrap/cache public/uploads
+chmod -R 775 storage bootstrap/cache public/uploads
 
 PREMIERE_INSTALLATION=0
 
@@ -32,6 +34,6 @@ if [ "$PREMIERE_INSTALLATION" = "1" ]; then
     php artisan db:seed --force
 fi
 
-chown -R www-data:www-data storage bootstrap/cache
+chown -R www-data:www-data storage bootstrap/cache public/uploads
 
 exec "$@"
